@@ -1,4 +1,4 @@
-﻿# 🏋️‍♂️ AI-Powered Sports Performance & Analytics Platform
+# 🏋️‍♂️ AI-Powered Sports Performance & Analytics Platform
 
 [![React](https://img.shields.io/badge/React-18.x-blue.svg?logo=react)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg?logo=typescript)](https://www.typescriptlang.org/)
@@ -40,6 +40,10 @@
 
 ## 🏛️ System Architecture
 
+<p align="center">
+  <img src="assets/graphics/architecture-diagram.svg" alt="AI Sports Platform Real-Time Computer Vision and Biomechanical Pipeline" width="100%"/>
+</p>
+
 `mermaid
 graph TD
     A[Athlete Camera / Video Stream] --> B[MediaPipe Pose Tracking]
@@ -54,7 +58,6 @@ graph TD
 `
 
 ---
-
 ## 📐 Biomechanical Analysis & Pose Tracking
 
 The platform evaluates kinematic data across multiple standardized fitness exercises:
