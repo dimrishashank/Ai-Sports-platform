@@ -1,9 +1,12 @@
 import { Submission } from '@/data/mockData';
+import { ApiSubmission } from '@/lib/api';
 import { StatusBadge } from '@/components/StatusBadge';
 
+type TableSubmission = Submission & Partial<ApiSubmission>;
+
 interface SubmissionTableProps {
-  submissions: Submission[];
-  onView: (s: Submission) => void;
+  submissions: TableSubmission[];
+  onView: (s: TableSubmission) => void;
   onApprove: (id: string) => void;
   onFlag: (id: string) => void;
 }
@@ -26,8 +29,8 @@ export function SubmissionTable({ submissions, onView, onApprove, onFlag }: Subm
           </thead>
           <tbody className="divide-y divide-slate-100/50">
             {submissions.map(s => {
-              const aiReps = (s as any).ai_rep_count ?? s.score ?? 0;
-              const adminReps = (s as any).admin_rep_count;
+              const aiReps = s.ai_rep_count ?? s.score ?? 0;
+              const adminReps = s.admin_rep_count;
               const hasAdminCount = adminReps != null;
               const match = hasAdminCount && adminReps === aiReps;
               const diff = hasAdminCount ? adminReps - aiReps : null;

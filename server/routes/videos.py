@@ -39,6 +39,8 @@ def stream(file_id):
 def get_all_demo_videos():
     """Get all demo video mappings (public, no auth needed)."""
     db = get_db()
+    if db is None:
+        return jsonify({"demos": {}})
     demos = list(db.demo_videos.find({}))
     result = {}
     for d in demos:

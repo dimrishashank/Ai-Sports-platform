@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { AppLayout } from '@/components/AppLayout';
+import { getErrorMessage } from '@/lib/utils';
 import { ChevronRight, Mail, Lock, ShieldAlert } from 'lucide-react';
 
 export default function LoginPage() {
@@ -34,8 +35,8 @@ export default function LoginPage() {
       const userData = localStorage.getItem('sai_user');
       const user = userData ? JSON.parse(userData) : null;
       navigate((user?.role === 'admin' || user?.role === 'headadmin') ? '/admin' : '/dashboard');
-    } catch (error: any) {
-      setErr(error.message || 'Login failed. Please check your credentials.');
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, 'Login failed. Please check your credentials.'));
     } finally {
       setBusy(false);
     }

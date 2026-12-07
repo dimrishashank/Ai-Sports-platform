@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ShieldCheck, User, Mail, Lock, ShieldAlert, CheckCircle, Trash2, Loader2 } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
@@ -50,8 +51,8 @@ export default function AdminCreatePage() {
       setMsg(`${result.message} (ID: ${result.admin?.admin_id || 'N/A'})`);
       setForm({ name: '', email: '', password: '' });
       loadAdmins(); // Refresh list
-    } catch (error: any) {
-      setErr(error.message || 'Failed to create admin');
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, 'Failed to create admin'));
     } finally {
       setBusy(false);
     }
@@ -67,8 +68,8 @@ export default function AdminCreatePage() {
       await authApi.deleteAdmin(admin.id);
       toast({ title: 'Admin Removed', description: `${admin.name} has been removed.` });
       loadAdmins(); // Refresh list
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Error', description: getErrorMessage(error), variant: 'destructive' });
     } finally {
       setDeletingId('');
     }

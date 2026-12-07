@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { athletesApi } from '@/lib/api';
+import { ApiAthleteSummary, athletesApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ExportButton } from '@/components/common/ExportButton';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Users, Search, Filter, UserPlus, MoreVertical, X, Check, ShieldAlert } from 'lucide-react';
 
 export default function AdminAthletesPage() {
-  const [athletes, setAthletes] = useState<any[]>([]);
+  const [athletes, setAthletes] = useState<ApiAthleteSummary[]>([]);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
   const [region, setRegion] = useState('all');
@@ -17,11 +18,7 @@ export default function AdminAthletesPage() {
   const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', age: '', gender: 'Male', location: '' });
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    loadAthletes();
-  }, [q, status, region]);
-
-  const loadAthletes = () => {
+  const loadAthletes = useCallback(() => {
     setLoading(true);
     athletesApi.list({
       q: q || undefined,
@@ -31,7 +28,11 @@ export default function AdminAthletesPage() {
       .then(data => setAthletes(data.athletes))
       .catch(err => console.error('Athletes error:', err))
       .finally(() => setLoading(false));
-  };
+  }, [q, status, region]);
+
+  useEffect(() => {
+    loadAthletes();
+  }, [loadAthletes]);
 
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     try {
@@ -53,8 +54,8 @@ export default function AdminAthletesPage() {
       setShowCreate(false);
       setCreateForm({ name: '', email: '', password: '', age: '', gender: 'Male', location: '' });
       loadAthletes();
-    } catch (err: any) {
-      alert(err.message || 'Failed to create athlete');
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, 'Failed to create athlete'));
     } finally {
       setBusy(false);
     }

@@ -110,10 +110,10 @@
     <rect width="145" height="26" rx="8" fill="#1E293B"/>
     <text x="12" y="17" font-family="'SF Mono', Consolas, monospace" font-size="9" font-weight="700" fill="#38BDF8">[04] BACKEND</text>
     
-    <text x="12" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Flask &amp; MySQL</text>
-    <text x="12" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• Session REST API</text>
-    <text x="12" y="86" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• Repetition Timeseries</text>
-    <text x="12" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• Relational Analytics DB</text>
+    <text x="12" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#F8FAFC">Flask &amp; MongoDB</text>
+    <text x="12" y="70" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• JWT Auth &amp; REST API</text>
+    <text x="12" y="86" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• Random Forest ML</text>
+    <text x="12" y="102" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="10" fill="#94A3B8">• MongoDB &amp; Drive Proxy</text>
 
     <!-- Mini Visual: DB Cylinder -->
     <rect x="25" y="130" width="95" height="65" rx="5" fill="#0F172A" stroke="#38BDF8" stroke-width="1"/>
@@ -148,6 +148,6 @@
 
   <!-- Bottom Legend -->
   <text x="40" y="375" font-family="'SF Mono', Consolas, monospace" font-size="9" fill="#475569">
-    END-TO-END PIPELINE LATENCY: &lt; 35MS • FRAME SYNCHRONIZATION: WEB WORKER PIPELINE
+    BROWSER MEDIAPIPE WASM • FLASK REST API • MONGODB • RANDOM FOREST FORM CLASSIFICATION
   </text>
 </svg>

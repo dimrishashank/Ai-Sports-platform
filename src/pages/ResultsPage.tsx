@@ -28,8 +28,10 @@ export default function ResultsPage() {
     );
   }
 
-  const pct = Math.min(95, Math.round(results.score * 1.8 + 10));
-  const rating = pct >= 90 ? 'Excellent' : pct >= 75 ? 'Very Good' : pct >= 60 ? 'Good' : 'Average';
+  const pct = typeof results.percentile === 'number'
+    ? results.percentile
+    : Math.min(95, Math.round(results.score * 1.8 + 10));
+  const rating = results.rating || (pct >= 90 ? 'Excellent' : pct >= 75 ? 'Very Good' : pct >= 60 ? 'Good' : 'Average');
   const ratingColor = pct >= 90 ? 'text-green-600' : pct >= 75 ? 'text-blue-600' : pct >= 60 ? 'text-yellow-600' : 'text-gray-500';
 
   return (

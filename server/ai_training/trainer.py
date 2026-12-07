@@ -27,7 +27,7 @@ import os
 import sys
 import math
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 
 import cv2
 import numpy as np
@@ -75,6 +75,17 @@ JOINT_CONFIGS = {
         "hip_sag": ["LEFT_SHOULDER", "LEFT_HIP", "LEFT_KNEE"],
         "down_threshold": 100,
         "up_threshold": 145,
+    },
+    "vertical-jump": {
+        "primary_left": ["LEFT_HIP", "LEFT_KNEE", "LEFT_ANKLE"],
+        "primary_right": ["RIGHT_HIP", "RIGHT_KNEE", "RIGHT_ANKLE"],
+        "secondary_left": ["LEFT_SHOULDER", "LEFT_HIP", "LEFT_KNEE"],
+        "secondary_right": ["RIGHT_SHOULDER", "RIGHT_HIP", "RIGHT_KNEE"],
+        "body_line_left": ["LEFT_SHOULDER", "LEFT_HIP", "LEFT_ANKLE"],
+        "body_line_right": ["RIGHT_SHOULDER", "RIGHT_HIP", "RIGHT_ANKLE"],
+        "hip_sag": ["LEFT_SHOULDER", "LEFT_HIP", "LEFT_ANKLE"],
+        "down_threshold": 100,
+        "up_threshold": 160,
     },
 }
 
@@ -396,11 +407,13 @@ def _count_reps_enhanced(angles, timestamps, down_thresh, up_thresh):
       - symmetry (how similar down-phase vs up-phase durations are)
     """
     kernel_size = 5
-    if len(angles) >= kernel_size:
+    arr = np.asarray(angles, dtype=float)
+    if len(arr) >= kernel_size:
         kernel = np.ones(kernel_size) / kernel_size
-        smoothed = np.convolve(angles, kernel, mode='same')
+        pad = kernel_size // 2
+        smoothed = np.convolve(np.pad(arr, pad, mode='edge'), kernel, mode='valid')
     else:
-        smoothed = np.array(angles, dtype=float)
+        smoothed = arr
 
     # Wait for first stable "up" before counting
     phase = None
@@ -491,7 +504,7 @@ def save_pattern_to_db(db, pattern: dict, label: str, video_name: str, expected_
         "verified_rep_count": expected_reps if expected_reps is not None else ai_reps,
         "gdrive_file_id": gdrive_file_id,
         "quality_scores": quality,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
 
     result = db.exercise_patterns.insert_one(doc)
@@ -593,7 +606,7 @@ def _update_reference_patterns(db, test_type: str):
         # ── Foul contrast data ──
         "foul_stats": foul_stats,
 
-        "updated_at": datetime.utcnow(),
+        "updated_at": datetime.now(timezone.utc),
     }
 
     db.reference_patterns.update_one(
@@ -651,13 +664,16 @@ if __name__ == "__main__":
         sys.exit(1)
 
     # DB connection for CLI usage
-    from pymongo import MongoClient
     from dotenv import load_dotenv
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from db import get_db
+
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.env')
     load_dotenv(env_path)
-    mongo_uri = os.getenv("MONGO_URI", "mongodb://localhost:27017/ai_sports")
-    client = MongoClient(mongo_uri, tls=True, tlsAllowInvalidCertificates=True)
-    db = client.get_default_database()
+    db = get_db()
+    if db is None:
+        print("Database unavailable. Configure MONGO_URI cleanly and try again.")
+        sys.exit(1)
 
     print(f"\nProcessing: {args.video}")
     print(f"   Test: {args.test_type} | Label: {args.label}")
@@ -675,4 +691,3 @@ if __name__ == "__main__":
 
     save_pattern_to_db(db, pattern, args.label, os.path.basename(args.video))
     print("\nDone! Pattern saved and reference updated.")
-    client.close()

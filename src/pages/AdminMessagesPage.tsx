@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { supportApi } from '@/lib/api';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ApiSupportMessage, ApiSupportReply, supportApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
 import { Mail, User, Clock, MessageSquare, ChevronRight, X, Send, Loader2 } from 'lucide-react';
@@ -10,39 +11,41 @@ export default function AdminMessagesPage() {
   const isHead = user?.role === 'headadmin';
   const isAdmin = user?.role === 'admin';
 
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<ApiSupportMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all, guest, athlete
-  const [selectedMsg, setSelectedMsg] = useState<any>(null);
+  const [selectedMsg, setSelectedMsg] = useState<ApiSupportMessage | null>(null);
+  const selectedMsgIdRef = useRef<string | null>(null);
+  selectedMsgIdRef.current = selectedMsg?.id ?? null;
   const [activeStream, setActiveStream] = useState<'athletes' | 'internal'>(isAdmin ? 'athletes' : 'internal');
 
   // Reply form
   const [replyText, setReplyText] = useState('');
   const [replying, setReplying] = useState(false);
 
-  const loadMessages = () => {
+  const loadMessages = useCallback(() => {
     setLoading(true);
     return supportApi.listMessages()
       .then(data => {
-        const streamFiltered = data.messages.filter((m: any) => {
+        const streamFiltered = data.messages.filter((m) => {
           if (activeStream === 'athletes') return m.target_role === 'admin';
           return m.target_role === 'headadmin';
         });
         setMessages(streamFiltered);
         
         // If a message is currently open, update its replies
-        if (selectedMsg) {
-           const updated = streamFiltered.find((m: any) => m.id === selectedMsg.id);
-           if (updated) setSelectedMsg(updated);
+        if (selectedMsgIdRef.current) {
+          const updated = streamFiltered.find((m) => m.id === selectedMsgIdRef.current);
+          if (updated) setSelectedMsg(updated);
         }
       })
       .catch(err => console.error('Messages error:', err))
       .finally(() => setLoading(false));
-  };
+  }, [activeStream]);
 
   useEffect(() => {
     loadMessages();
-  }, [activeStream]);
+  }, [loadMessages]);
 
   const filteredMessages = messages.filter(m => {
     if (filter === 'guest') return m.isGuest;
@@ -72,8 +75,8 @@ export default function AdminMessagesPage() {
 
       toast({ title: 'Reply Sent', description: 'Your response has been sent.' });
       setReplyText('');
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setReplying(false);
     }
@@ -252,7 +255,7 @@ export default function AdminMessagesPage() {
                  <div>
                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Previous Replies</label>
                    <div className="space-y-3">
-                     {selectedMsg.replies.map((reply: any, idx: number) => (
+                     {selectedMsg.replies.map((reply: ApiSupportReply, idx: number) => (
                        <div key={idx} className="p-4 rounded-xl bg-blue-50 border border-blue-100">
                          <div className="flex items-center justify-between mb-2">
                            <span className="text-xs font-bold text-blue-800">{reply.sender_name} ({reply.sender_role})</span>

@@ -129,8 +129,9 @@ def upload_video(file_data, object_name: str, content_type: str = "video/webm") 
 
     file_metadata = {
         'name': object_name.split('/')[-1],  # Just the filename
-        'parents': [folder_id]
     }
+    if folder_id:
+        file_metadata['parents'] = [folder_id]
     
     # If file_data is already a stream, we use it directly
     # Flask search file.stream is a SpooledTemporaryFile

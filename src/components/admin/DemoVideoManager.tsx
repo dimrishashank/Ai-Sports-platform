@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { demoVideosApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { toast } from '@/components/ui/use-toast';
 import { Upload, Trash2, Loader2, Film, CheckCircle, Dumbbell, Activity, Target } from 'lucide-react';
 
@@ -19,7 +20,9 @@ export function DemoVideoManager() {
     try {
       const data = await demoVideosApi.getAll();
       setDemos(data.demos);
-    } catch { }
+    } catch {
+      // Demo videos are optional; ignore load failure
+    }
   };
 
   useEffect(() => { loadDemos(); }, []);
@@ -31,8 +34,8 @@ export function DemoVideoManager() {
       await demoVideosApi.upload(testKey, file, (pct) => setProgress(pct));
       toast({ title: 'Demo Video Uploaded', description: `Demo for "${testKey}" saved successfully.` });
       loadDemos();
-    } catch (err: any) {
-      toast({ title: 'Upload Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Upload Failed', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setUploading(null);
     }
@@ -44,8 +47,8 @@ export function DemoVideoManager() {
       await demoVideosApi.delete(testKey);
       toast({ title: 'Demo Deleted', description: `Demo for "${testKey}" removed.` });
       loadDemos();
-    } catch (err: any) {
-      toast({ title: 'Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Failed', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setDeleting(null);
     }

@@ -29,19 +29,20 @@ __pycache__/
 *$py.class
 *.so
 .Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
+# Python build artifacts (root-anchored so src/lib is never ignored)
+/env/
+/build/
+/develop-eggs/
+/dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
 share/python-wheels/
 *.egg-info/
 .installed.cfg
@@ -50,14 +51,17 @@ MANIFEST
 
 # Virtual environments
 venv/
+.venv/
 server/venv/
 ENV/
 env.bak/
 venv.bak/
+.pytest_cache/
 
 # Environment variables
 .env
 .env.local
+server/.env
 
 # Google OAuth2 secrets (NEVER push these)
 server/token.json
@@ -66,18 +70,23 @@ server/ai-sports-storage-*.json
 
 # ML trained models (generated, not source)
 server/ai_training/models/
+server/services/verdict_model.pkl
 
 # Temporary scripts
 fix_synthetic.py
 server/analyze_pullup_data.py
 server/find_recent_video.py
+analyze_dataset.py
+evaluate_all_models.py
+evaluate_ml_model_details.py
+evaluate_model.py
+generate_angle_timeseries.py
+generate_skeleton_comparison.py
+model_eval_results.txt
+replace_styles.mjs
+playwright-fixture.ts
+playwright.config.ts
 
-# Report helper scripts & temp files
-Report/convert_to_docx.py
-Report/convert_with_diagrams.py
-Report/convert_ml_explanation.py
-Report/add_diagrams.py
-Report/add_ml_chapter.py
-Report/add_ml_explanation.py
-Report/fix_synthetic.py
-Report/*.png
+# College research papers & report helper files (keep local only)
+docs/research/
+Report/

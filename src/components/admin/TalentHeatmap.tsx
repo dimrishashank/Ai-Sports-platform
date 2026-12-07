@@ -1,4 +1,11 @@
-const regionData: any[] = [];
+interface RegionSummary {
+  region: string;
+  athletes: number;
+  avgScore: number | string;
+  topPerformers: number;
+}
+
+const regionData: RegionSummary[] = [];
 
 const maxAthletes = regionData.length > 0 ? Math.max(...regionData.map(r => r.athletes)) : 0;
 

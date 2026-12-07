@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/contexts/AuthContext';
-import { notificationsApi } from '@/lib/api';
+import { ApiNotification, notificationsApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { Zap, Send, Bell, History, Loader2 } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
 
@@ -11,7 +12,7 @@ export function AdminBroadcastPage() {
   
   const [form, setForm] = useState({ title: '', message: '', target: 'athletes' });
   const [sending, setSending] = useState(false);
-  const [notifs, setNotifs] = useState<any[]>([]);
+  const [notifs, setNotifs] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,8 +42,8 @@ export function AdminBroadcastPage() {
       toast({ title: "Broadcast Sent", description: `Message delivered to ${isHead ? form.target : 'athletes'}` });
       setForm({ title: '', message: '', target: 'athletes' });
       loadNotifs();
-    } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "Error", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setSending(false);
     }

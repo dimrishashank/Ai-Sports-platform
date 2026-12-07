@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { dashboardApi, athletesApi, notificationsApi, supportApi } from '@/lib/api';
+import { ApiAdminDashboardData, ApiNotification, dashboardApi, athletesApi, notificationsApi, supportApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TalentHeatmap } from '@/components/admin/TalentHeatmap';
@@ -29,8 +30,8 @@ export default function AdminDashboardPage() {
   const nav = useNavigate();
   const [stats, setStats] = useState({ totalAthletes: 0, totalTests: 0, elitePerformers: 0, flaggedCount: 0 });
   const [trend, setTrend] = useState<{ month: string; value: number }[]>([]);
-  const [recent, setRecent] = useState<any[]>([]);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [recent, setRecent] = useState<ApiAdminDashboardData['recentSubmissions']>([]);
+  const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Support state
@@ -105,8 +106,8 @@ export default function AdminDashboardPage() {
       toast({ title: 'Message Sent', description: 'Your message has been sent to the Head Administrator.' });
       setShowSupport(false);
       setSupportForm({ subject: '', message: '' });
-    } catch (err: any) {
-      toast({ title: 'Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Failed', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setSendingSupport(false);
     }

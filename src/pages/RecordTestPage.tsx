@@ -83,7 +83,7 @@ export default function RecordTestPage() {
   const activeTests = testTypes.filter(t => t.status !== 'coming_soon');
   const comingSoonTests = testTypes.filter(t => t.status === 'coming_soon');
 
-  const handleComplete = (r: { testType: string; score: number; duration: number }) => {
+  const handleComplete = (r: { testType: string; score: number; duration: number; percentile?: number; rating?: string }) => {
     nav('/results', { state: { results: r } });
   };
 

@@ -5,7 +5,7 @@ Types:
   - broadcast: sent by HeadAdmin/Admin to groups (all/athletes/admins)
   - personal: auto-sent to individual athletes (e.g., video upload success)
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
@@ -43,7 +43,7 @@ def send_broadcast():
         "target": target,
         "sender_id": user["_id"],
         "sender_name": user["name"],
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
         "type": "broadcast",
     }
     db.notifications.insert_one(notif_doc)
@@ -75,7 +75,7 @@ def send_notification():
         "target": target,
         "sender_id": user["_id"],
         "sender_name": user["name"],
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
         "type": "notification",
     }
     db.notifications.insert_one(notif_doc)

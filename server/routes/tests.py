@@ -10,13 +10,13 @@ Two coming soon:
   - Shuttle Run
   - Endurance Run"""
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
 from db import get_db
 from storage import upload_video, get_video_url
-from services.video_analysis import analyze_video_from_stream
+from services.video_analysis import analyze_video
 from services.ai_verdict import predict_verdict
 from routes.leaderboard import get_age_group_label
 import tempfile, os
@@ -68,7 +68,7 @@ def calculate_percentile(score: float, test_type: str, age: int = None) -> tuple
 def get_test_types():
     """Return all test types with their active/coming_soon status."""
     db = get_db()
-    types = list(db.test_types.find({}, {"_id": 0}))
+    types = list(db.test_types.find({}, {"_id": 0})) if db is not None else []
     if not types:
         # Fallback defaults
         types = [
@@ -89,12 +89,15 @@ def submit_test():
     db = get_db()
 
     # Handle multipart form data (video + JSON fields)
-    test_type = request.form.get("test_type", "")
-    score = float(request.form.get("score", 0))
-    duration = float(request.form.get("duration", 0))
+    test_type = request.form.get("test_type", "").strip()
+    try:
+        score = float(request.form.get("score", 0))
+        duration = float(request.form.get("duration", 0))
+    except (ValueError, TypeError):
+        return jsonify({"error": "score and duration must be numeric"}), 400
 
     if not test_type or score <= 0:
-        return jsonify({"error": "test_type and score are required"}), 400
+        return jsonify({"error": "test_type and positive score are required"}), 400
 
     # Get athlete age for benchmark
     user = db.users.find_one({"_id": ObjectId(user_id)})
@@ -112,7 +115,7 @@ def submit_test():
         video_id = upload_video(video_file.stream, object_name, video_file.content_type or "video/webm")
         video_key = video_id
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
 
     # Save test result
     test_doc = {
@@ -190,24 +193,20 @@ def upload_test_video():
 
     import tempfile
     import os
-    ext = video_file.filename.rsplit(".", 1)[-1] if "." in video_file.filename else "mp4"
+    ext = (video_file.filename or "video.mp4").rsplit(".", 1)[-1] if "." in (video_file.filename or "") else "mp4"
     with tempfile.NamedTemporaryFile(suffix=f".{ext}", delete=False) as f:
         video_file.stream.seek(0)
         f.write(video_file.stream.read())
         tmp_path = f.name
 
     try:
-        # Step 1: Upload video to Google Drive
+        # Step 1: Upload video to Google Drive (returns empty string if Drive is not configured)
         object_name = f"videos/{user_id}/{test_type.lower().replace(' ', '_')}_{uuid.uuid4().hex[:8]}.{ext}"
         with open(tmp_path, "rb") as f_read:
             video_id = upload_video(f_read, object_name, video_file.content_type or "video/mp4")
 
-        if not video_id:
-            return jsonify({"error": "Video upload failed. Please try again."}), 500
-
-        # Step 2: Run AI analysis on the video
-        with open(tmp_path, "rb") as f_read:
-            ai_result = analyze_video_from_stream(f_read, test_type)
+        # Step 2: Run AI analysis directly on the saved temporary file
+        ai_result = analyze_video(tmp_path, test_type)
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -237,7 +236,7 @@ def upload_test_video():
     else:
         status = "pending"  # Needs admin review
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
 
     # Save test result
     test_doc = {
@@ -248,7 +247,7 @@ def upload_test_video():
         "rating": rating,
         "duration": 0,
         "date": now,
-        "video_key": video_id,
+        "video_key": video_id or None,
         "ai_confidence": confidence,
         "ai_verdict": ai_verdict,
         "ai_flags": flags,
@@ -266,7 +265,7 @@ def upload_test_video():
         "percentile": percentile,
         "date": now,
         "status": status,
-        "video_key": video_id,
+        "video_key": video_id or None,
         "ai_verification": ai_result,
         "ai_verdict": ai_verdict,
         "ai_confidence": confidence,
@@ -396,5 +395,5 @@ def _notify_athlete(db, user_id: str, test_type: str, upload_method: str):
         "title": "Video Uploaded Successfully ✅",
         "message": f"Your {test_type} {upload_method} has been received and is under review.",
         "read": False,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     })

@@ -2,7 +2,7 @@
 Support and contact message handling.
 Athletes send messages to admins, admins can escalate to headadmin.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
@@ -39,7 +39,7 @@ def send_message():
     msg_doc = {
         "subject": subject,
         "message": message,
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
         "status": "pending",
         "user_id": None,
         "target_role": "admin",
@@ -78,7 +78,7 @@ def send_message():
                             "type": "personal",
                             "sender_id": user["_id"],
                             "sender_name": user["name"],
-                            "created_at": datetime.utcnow()
+                            "created_at": datetime.now(timezone.utc)
                         })
                         
                     # Always append the reply body directly to the original support message tree
@@ -90,7 +90,7 @@ def send_message():
                                     "sender_name": user["name"],
                                     "sender_role": user["role"],
                                     "message": message,
-                                    "created_at": datetime.utcnow()
+                                    "created_at": datetime.now(timezone.utc)
                                 }
                             },
                             "$set": {"status": "replied"}

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, Component } from 'react';
-import { trainingApi, testsApi } from '@/lib/api';
+import React, { useState, useEffect, useCallback, Component } from 'react';
+import { ApiTestType, trainingApi, testsApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { DemoVideoManager } from '@/components/admin/DemoVideoManager';
@@ -68,7 +69,7 @@ interface ClassifierStats {
 function AdminTrainingPageInner() {
   const { user } = useAuth();
   const isHeadAdmin = user?.role === 'headadmin';
-  const [testTypes, setTestTypes] = useState<any[]>([]);
+  const [testTypes, setTestTypes] = useState<ApiTestType[]>([]);
   const [trainingData, setTrainingData] = useState<TrainingStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -96,17 +97,7 @@ function AdminTrainingPageInner() {
   const [mlStats, setMlStats] = useState<ClassifierStats | null>(null);
   const [mlLoading, setMlLoading] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  useEffect(() => {
-    if (selectedTest) {
-      loadSamples(selectedTest);
-    }
-  }, [selectedTest]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -124,10 +115,10 @@ function AdminTrainingPageInner() {
       });
 
       if (typesRes.status === 'fulfilled') {
-        const active = typesRes.value.types.filter((t: any) => t.status !== 'coming_soon');
+        const active = typesRes.value.types.filter((t) => t.status !== 'coming_soon');
         setTestTypes(active);
-        if (active.length > 0 && !selectedTest) {
-          setSelectedTest(active[0].name);
+        if (active.length > 0) {
+          setSelectedTest(prev => prev || active[0].name);
         }
       } else {
         console.error('[AI Training] Types failed:', typesRes.reason);
@@ -145,13 +136,23 @@ function AdminTrainingPageInner() {
       } else {
         console.error('[AI Training] ML stats failed:', mlRes.reason);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to load training data:', err);
-      setLoadError(err?.message || 'Unknown error loading training data');
+      setLoadError(getErrorMessage(err, 'Unknown error loading training data'));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  useEffect(() => {
+    if (selectedTest) {
+      loadSamples(selectedTest);
+    }
+  }, [selectedTest]);
 
   const loadSamples = async (testType: string) => {
     setSamplesLoading(true);
@@ -191,10 +192,10 @@ function AdminTrainingPageInner() {
       if (fileInput) fileInput.value = '';
       loadData();
       loadSamples(selectedTest);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast({
         title: 'Upload Failed',
-        description: err.message || 'Could not process training video.',
+        description: getErrorMessage(err, 'Could not process training video.'),
         variant: 'destructive',
       });
     } finally {
@@ -210,8 +211,8 @@ function AdminTrainingPageInner() {
       toast({ title: 'Deleted', description: 'Training sample removed.' });
       loadData();
       loadSamples(selectedTest);
-    } catch (err: any) {
-      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Delete Failed', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setDeletingId(null);
     }
@@ -229,8 +230,8 @@ function AdminTrainingPageInner() {
       setEditingId(null);
       loadSamples(selectedTest);
       loadData();
-    } catch (err: any) {
-      toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Update Failed', description: getErrorMessage(err), variant: 'destructive' });
     }
   };
 
@@ -243,8 +244,8 @@ function AdminTrainingPageInner() {
     try {
       const res = await trainingApi.getSampleVideoUrl(sample.id);
       setVideoModal({ url: res.url, name: sample.video_name });
-    } catch (err: any) {
-      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    } catch (err: unknown) {
+      toast({ title: 'Error', description: getErrorMessage(err), variant: 'destructive' });
     } finally {
       setVideoLoading(false);
     }
@@ -448,8 +449,8 @@ function AdminTrainingPageInner() {
                     const res = await trainingApi.getClassifierStats();
                     setMlStats(res.classifier);
                     toast({ title: 'Success', description: 'All models retrained with latest data.' });
-                  } catch (err: any) {
-                    toast({ title: 'Retrain Failed', description: err.message, variant: 'destructive' });
+                  } catch (err: unknown) {
+                    toast({ title: 'Retrain Failed', description: getErrorMessage(err), variant: 'destructive' });
                   } finally {
                     setMlLoading(false);
                   }
@@ -538,7 +539,7 @@ function AdminTrainingPageInner() {
                     Top Driving Features — <span className="text-fuchsia-600">{selectedTest}</span>
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {selectedTest && mlStats.trained_models[`form_${selectedTest.toLowerCase().replace(/[\s-]/g, '_')}.pkl`]?.top_features?.map((f: any, i: number) => {
+                    {selectedTest && mlStats.trained_models[`form_${selectedTest.toLowerCase().replace(/[\s-]/g, '_')}.pkl`]?.top_features?.map((f: { name: string; importance: number } | [string, number], i: number) => {
                       const fname = typeof f === 'object' && !Array.isArray(f) ? f.name : (Array.isArray(f) ? f[0] : String(f));
                       const fimp = typeof f === 'object' && !Array.isArray(f) ? f.importance : (Array.isArray(f) ? f[1] : 0);
                       return (

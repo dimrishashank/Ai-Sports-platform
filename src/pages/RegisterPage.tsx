@@ -7,13 +7,14 @@ import { ChevronRight, Mail, Lock, ShieldAlert, User, MapPin, Calendar, Users } 
 const Field = ({ 
   id, label, icon: Icon, type = 'text', placeholder = '', value, onChange 
 }: { 
-  id: string; label: string; icon: any; type?: string; placeholder?: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  id: string; label: string; icon: React.ElementType; type?: string; placeholder?: string; value: string; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }) => (
   <div>
-    <label className="block text-sm font-bold text-slate-700 mb-1.5 ml-0.5">{label}</label>
+    <label htmlFor={id} className="block text-sm font-bold text-slate-700 mb-1.5 ml-0.5">{label}</label>
     <div className="relative group">
       <Icon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-focus-within:text-indigo-500 transition-colors" />
       <input
+        id={id}
         type={type}
         value={value}
         onChange={onChange}
@@ -30,6 +31,9 @@ export default function RegisterPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [form, setForm] = useState({
+    name: '', email: '', password: '', dob: '', gender: '', location: ''
+  });
 
   useEffect(() => {
     if (authed && !loading) {
@@ -38,9 +42,6 @@ export default function RegisterPage() {
   }, [authed, loading, navigate]);
 
   if (loading) return null;
-  const [form, setForm] = useState({
-    name: '', email: '', password: '', dob: '', gender: '', location: ''
-  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,8 +51,8 @@ export default function RegisterPage() {
     try {
       await register(form);
       navigate('/dashboard');
-    } catch (error: any) {
-      setErr(error.message || 'Registration failed. Please try again.');
+    } catch (error: unknown) {
+      setErr(error instanceof Error ? error.message : 'Registration failed. Please try again.');
     } finally {
       setBusy(false);
     }

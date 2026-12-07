@@ -1,196 +1,158 @@
-# 🏋️‍♂️ AI-Powered Sports Performance & Analytics Platform
+# AI-Powered Sports Performance & Analytics Platform
 
-[![React](https://img.shields.io/badge/React-18.x-blue.svg?logo=react)](https://reactjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg?logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.x-38B2AC.svg?logo=tailwind-css)](https://tailwindcss.com/)
-[![Flask](https://img.shields.io/badge/Flask-2.x-black.svg?logo=flask)](https://flask.palletsprojects.com/)
+**Author:** Shashank Dimri  
+**Project Type:** Solo Full-Stack Computer Vision & Athletic Intelligence System
+
+[![React](https://img.shields.io/badge/React-18.3-blue.svg?logo=react)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg?logo=typescript)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC.svg?logo=tailwind-css)](https://tailwindcss.com/)
+[![Flask](https://img.shields.io/badge/Flask-3.1-black.svg?logo=flask)](https://flask.palletsprojects.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-PyMongo-47A248.svg?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
 [![MediaPipe](https://img.shields.io/badge/MediaPipe-Pose_Estimation-orange.svg)](https://developers.google.com/mediapipe)
-[![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1.svg?logo=mysql&logoColor=white)](https://www.mysql.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> An end-to-end full-stack computer vision platform designed for real-time biomechanical analysis, automated repetition counting, form verification, and talent scouting for physical fitness assessments.
+An end-to-end full-stack computer vision platform for automated athletic fitness assessment, live webcam and pre-recorded video rep counting, biomechanical form grading, age-group benchmarking, and admin/coach review.
 
 ---
 
-## 📌 Table of Contents
-- [Key Features](#-key-features)
-- [System Architecture](#-system-architecture)
-- [Biomechanical Analysis & Pose Tracking](#-biomechanical-analysis--pose-tracking)
-- [Portal Overview](#-portal-overview)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Installation & Setup](#-installation--setup)
-- [Evaluation & Research Results](#-evaluation--research-results)
-- [License](#-license)
-
----
-
-## 🚀 Key Features
-
-- **Real-Time Computer Vision:** Uses Google MediaPipe Pose to track 33 3D skeletal landmarks at high frame rates with low client-side latency.
-- **Biomechanical Angle Calculation:** Real-time joint angle trigonometry (elbows, knees, hips, torso) to assess movement range of motion (ROM).
-- **Automated Rep Counting & State Machine:** Robust finite state machine (FSM) detecting inflection points, full extensions, and incomplete repetitions.
-- **Form Verification & Foul Detection:** Real-time visual feedback distinguishing valid repetitions from fouls (e.g., incomplete arm extension, sagging hip, uneven posture).
-- **Dual-Portal Ecosystem:**
-  - **Athlete Portal:** Test recording, real-time feedback, performance history, personal benchmarks, and global leaderboard rankings.
-  - **Admin / Coach Portal:** Submission review player, automated AI verdicts, talent heatmaps, regional filters, and athlete management.
-- **Cloud Video Integration:** Efficient chunked video recording and cloud integration for asynchronous verification.
-
----
-
-## 🏛️ System Architecture
+## Architecture Overview
 
 <p align="center">
-  <img src="assets/graphics/architecture-diagram.svg" alt="AI Sports Platform Real-Time Computer Vision and Biomechanical Pipeline" width="100%"/>
+  <img src="assets/graphics/architecture-diagram.svg" alt="Real-Time Computer Vision & Biomechanical Analytics Pipeline" width="100%"/>
 </p>
 
-`mermaid
-graph TD
-    A[Athlete Camera / Video Stream] --> B[MediaPipe Pose Tracking]
-    B --> C[Real-Time Joint Angle Engine]
-    C --> D[Repetition Counter & Foul Classifier]
-    D --> E[React + TypeScript UI]
-    E -->|REST APIs| F[Flask Backend Service]
-    F --> G[(MySQL Database)]
-    F --> H[Cloud Video Storage]
-    F --> I[AI Evaluation & Score Engine]
-    I --> J[Admin / Coach Dashboard]
-`
+## Key Capabilities
+
+- **Browser-Side Live Pose Tracking (`@mediapipe/tasks-vision`):** Tracks 33 body landmarks at interactive camera frame rates, renders live skeleton overlays, computes aspect-ratio-corrected joint angles, and counts repetitions with a deterministic `UP -> DOWN -> UP` state machine (`src/hooks/useRepCounter.ts`, `src/lib/poseUtils.ts`).
+- **Biomechanical Form Grading:** Evaluates visibility, bilateral left/right symmetry, and body-line alignment (e.g., pushup hip sag) in real time instead of relying on landmark visibility alone.
+- **Server-Side Video Verification & ML Pipeline (`server/`):** Uses OpenCV + MediaPipe (`server/services/video_analysis.py`) to extract 28 kinematic, angular-velocity, symmetry, smoothness, and rep-timing features, scoring submissions via:
+  - A leak-free `Pipeline(StandardScaler(), RandomForestClassifier)` form classifier trained with `StratifiedKFold` cross-validation (`server/ai_training/classifier.py`).
+  - A `LinearRegression` rep-count bias calibrator calibrated from admin-verified rep counts.
+  - An adaptive submission verdict learner (`server/services/ai_verdict.py`).
+- **Role-Based Portals & Cloud Media Proxy:**
+  - **Athlete Portal:** Live camera recorder (`VideoRecorder.tsx`), pre-recorded file uploader (`VideoUploader.tsx`), age-group percentile results (`ResultsPage.tsx`), history logs, leaderboard filters, and messaging.
+  - **Admin / HeadAdmin Portal:** Video review player (`VideoReviewPlayer.tsx`), manual rep verification, broadcast center, athlete management, and HeadAdmin ML training & dataset export console (`AdminTrainingPage.tsx`).
+  - **Storage & Database:** MongoDB (`pymongo`, supporting both local `mongodb://` URIs and TLS `mongodb+srv://` Atlas clusters) plus Google Drive OAuth2 video streaming proxy (`/api/videos/stream/<id>`).
 
 ---
-## 📐 Biomechanical Analysis & Pose Tracking
 
-The platform evaluates kinematic data across multiple standardized fitness exercises:
+## Monitored Exercises & Biomechanical Criteria
 
-| Exercise | Monitored Joint Angles | Form Checks & Foul Criteria |
-|---|---|---|
-| **Push-Ups** | Elbow angle, Hip alignment | Depth (< 90° elbow), straight spine (no hip drop), full lockout (> 160°) |
-| **Pull-Ups** | Elbow flexion, Shoulder elevation | Chin clearing bar, zero kipping / swinging, complete arm extension at bottom |
-| **Sit-Ups** | Hip flexion angle, Knee flexion | Full torso ascent (> 75°), controlled descent, steady foot placement |
-| **Squats** | Knee angle, Hip depth | Thighs parallel to floor (< 90° knee), straight back, full hip extension |
+| Exercise | Tracked Joint Angles | FSM Thresholds | Form & Alignment Checks |
+|---|---|---|---|
+| **Pushups** | Bilateral shoulder–elbow–wrist + shoulder–hip–ankle body line | Down `< 120°`, Up `> 140°` | Rep ROM, elbow extension, hip sag, bilateral symmetry |
+| **Sit-ups** | Bilateral shoulder–hip–knee | Down `< 90°`, Up `> 130°` | Torso flexion depth, extension return, cadence consistency |
+| **Pull-ups** | Bilateral shoulder–elbow–wrist | Down `< 100°`, Up `> 145°` | Flexion peak, dead-hang lockout, shoulder stability |
+| **Vertical Jump** | Bilateral hip–knee–ankle + manual jump height entry | Down `< 100°`, Up `> 160°` | Take-off/landing knee angle symmetry + video proof |
 
-### Biomechanical Angle & Skeleton Tracking
 <div align="center">
-  <img src="docs/assets/skeleton_correct_vs_foul.png" width="80%" alt="Biomechanical Form Comparison">
-  <p><em>Real-time skeleton landmark comparison: Correct form vs. Foul execution.</em></p>
+  <img src="docs/assets/skeleton_correct_vs_foul.png" width="80%" alt="Biomechanical Skeleton Comparison: Correct Form vs Foul"/>
+  <p><em>Biomechanical skeleton landmark extraction: Correct form vs. Foul execution.</em></p>
 </div>
 
 ---
 
-## 👥 Portal Overview
+## Project Structure
 
-### 1. 🏅 Athlete Dashboard
-- **Live Test Recorder:** Overlay with real-time joint angles, rep counter, form warnings, and countdown timer.
-- **Performance Analytics:** Historical test charts tracking repetition velocity, consistency scores, and stamina trends over time.
-- **Leaderboards & Badges:** Gamified rank comparisons across categories and age brackets.
-
-### 2. 🛡️ Admin & Coach Portal
-- **Interactive Video Review Player:** Frame-by-frame scrubbing with AI-generated foul timestamps.
-- **Talent Discovery Heatmap:** Geospatial and regional talent scouting visualization.
-- **Submission Table:** Automated AI verdict review, score validation, and athlete profile auditing.
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend:
-- **Framework:** React 18 with TypeScript & Vite
-- **Styling:** Tailwind CSS, Radix UI primitives, Lucide Icons
-- **Computer Vision:** MediaPipe Pose (@mediapipe/pose)
-- **Charts & Visualizations:** Recharts, Canvas 2D Skeleton Rendering
-
-### Backend:
-- **API Framework:** Python Flask (RESTful Architecture)
-- **Database:** MySQL (Relational Schema for Athletes, Submissions, Scores)
-- **Data Science & ML:** NumPy, Pandas, Scikit-learn, OpenCV
-- **Authentication:** Role-based authentication (Athlete / Admin)
-
----
-
-## 📂 Project Structure
-
-`ash
+```text
 ai-sports-platform/
-├── docs/                     # Project assets and research documentation
-│   ├── assets/               # Architecture diagrams and evaluation plots
-│   └── research/             # Conference papers and LaTeX research reports
-├── public/                   # Static web assets and icons
-├── server/                   # Flask REST API Backend
-│   ├── ai_training/          # ML classifiers and model evaluation logic
-│   ├── routes/               # Modular API routes (athletes, submissions, auth)
-│   ├── services/             # Video processing, AI verdict & storage services
-│   ├── app.py                # Flask application entrypoint
-│   └── db.py                 # MySQL database connection and helpers
-├── src/                      # React + TypeScript Frontend
-│   ├── components/           # UI components, layout, and video overlays
-│   │   ├── admin/            # Admin review player, heatmap, submission table
-│   │   ├── athlete/          # Performance charts and benchmark trackers
-│   │   └── video/            # Real-time recorder and countdown timer
-│   ├── hooks/                # Custom hooks (usePoseDetection, useRepCounter)
-│   ├── pages/                # Application routes and views
-│   └── App.tsx               # Root component and router
-├── package.json              # Frontend dependencies
-└── README.md                 # Project documentation
-`
+├── assets/
+│   └── graphics/architecture-diagram.svg
+├── docs/
+│   └── assets/                  # Evaluation plots & skeletal comparison figures
+├── public/                      # PWA manifest & static icons
+├── server/
+│   ├── ai_training/
+│   │   ├── classifier.py        # Pipeline(StandardScaler + RandomForest) & rep calibrator
+│   │   └── trainer.py           # MediaPipe 28-feature extractor & FSM rep counter
+│   ├── routes/                  # Modular Flask Blueprints (auth, tests, submissions, training, etc.)
+│   ├── services/
+│   │   ├── ai_verdict.py        # Adaptive admin-verdict classifier
+│   │   └── video_analysis.py    # Server-side video verification
+│   ├── tests/
+│   │   └── test_api_and_ml.py   # API, RBAC, offline resilience, pose & ML unit tests
+│   ├── app.py                   # Flask app factory & error handlers
+│   ├── config.py                # Environment configuration
+│   ├── db.py                    # MongoDB singleton + TLS auto-detection
+│   ├── seed.py                  # Safe initial users/test types/benchmarks seeder
+│   ├── storage.py               # Google Drive OAuth2 upload/stream wrapper
+│   └── requirements.txt
+├── src/
+│   ├── components/              # Admin, athlete, video, and UI primitives
+│   ├── contexts/AuthContext.tsx # JWT-validated session state
+│   ├── hooks/                   # usePoseDetection, useRepCounter
+│   ├── lib/                     # Typed API client, pose geometry & error utilities
+│   ├── pages/                   # Athlete & Admin application views
+│   └── test/platform.test.tsx   # Vitest biomechanical, auth & component suite
+├── eslint.config.js
+├── package.json
+├── tailwind.config.ts
+├── tsconfig.json
+└── vite.config.ts
+```
 
 ---
 
-## ⚡ Installation & Setup
+## Quickstart & Setup
 
 ### Prerequisites
-- **Node.js:** 18+ or Bun
-- **Python:** 3.10+
-- **MySQL Server:** Running locally or via cloud instance
+- **Node.js:** 18+ (or Bun)
+- **Python:** 3.10+ (tested on 3.11)
+- **MongoDB:** Local `mongodb://localhost:27017/ai_sports` or Atlas `mongodb+srv://...` URI (configured in `server/.env`)
 
-### 1. Clone Repository
-`ash
-git clone https://github.com/dimrishashank/Ai-Sports-platform.git
-cd Ai-Sports-platform
-`
+### 1. Backend Setup
 
-### 2. Backend Setup
-`ash
+```bash
 cd server
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+# Windows: venv\Scripts\activate  |  macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
 
-# Start the Flask API Server
-python app.py
-`
-*Backend runs at http://localhost:5000*
+# Optional: seed default roles and benchmarks (requires active MongoDB)
+python seed.py
 
-### 3. Frontend Setup
-`ash
-# In project root
+# Start Flask API (http://localhost:5000)
+python app.py
+```
+
+### 2. Frontend Setup
+
+```bash
+# In repository root
 npm install
 npm run dev
-`
-*Frontend runs at http://localhost:5173*
+```
+
+Frontend runs at `http://localhost:8080` and proxies `/api` requests to `http://localhost:5000` (configured in `vite.config.ts`).
 
 ---
 
-## 📊 Evaluation & Research Results
+## Verification & Automated Tests
 
-The automated form detection and repetition counting algorithms have been benchmarked across recorded test sets:
+All frontend and backend suites run cleanly offline:
+
+```bash
+# Frontend TypeScript check, ESLint (0 errors), Vitest suite, and production build
+npx tsc --noEmit
+npm run lint
+npm run test
+npm run build
+
+# Backend Flask API, offline resilience, pose geometry, and ML pipeline tests
+cd server
+python -m unittest discover -s tests -v
+```
+
+### Recorded Dataset Visuals (`docs/assets/`)
 
 <div align="center">
-  <img src="docs/assets/cm_all.png" width="48%" alt="Confusion Matrix">
-  <img src="docs/assets/metrics_graph.png" width="48%" alt="Evaluation Metrics">
-  <p><em>Model Performance: Confusion matrix across exercises and multi-metric precision/recall scores.</em></p>
+  <img src="docs/assets/cm_all.png" width="46%" alt="Exercise Form Confusion Matrix"/>
+  <img src="docs/assets/metrics_graph.png" width="46%" alt="Form Classifier Metrics Plot"/>
 </div>
 
-- **Repetition Accuracy:** > 96% accuracy compared against manual referee counts.
-- **Foul Classification Precision:** 89.4% precision in identifying sub-90° elbow angles and hip dips.
-- **Client-Side Inference Latency:** ~28ms per frame on standard web cameras.
+*(Charts above reflect historical recordings from the 99-sample collected video archive across Pushups, Sit-ups, and Pull-ups.)*
 
 ---
 
-## 📜 License
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+## License
 
----
-
-<div align="center">
-  <b>Developed by <a href="https://github.com/dimrishashank">Shashank Dimri</a></b>
-</div>
+MIT License — developed by **Shashank Dimri**.

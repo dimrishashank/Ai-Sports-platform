@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { authApi, testsApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { User, Mail, MapPin, Calendar, Users, Save, CheckCircle, ShieldAlert, Camera } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
@@ -61,8 +62,8 @@ export default function ProfilePage() {
         Object.assign(u, result.user);
         localStorage.setItem('sai_user', JSON.stringify(u));
       }
-    } catch (error: any) {
-      setErr(error.message || 'Update failed');
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, 'Update failed'));
     } finally {
       setBusy(false);
     }
@@ -96,8 +97,8 @@ export default function ProfilePage() {
         u.profile_photo = result.user.profile_photo;
         localStorage.setItem('sai_user', JSON.stringify(u));
       }
-    } catch (error: any) {
-      toast({ title: 'Upload Failed', description: error.message || 'Could not upload photo.', variant: 'destructive' });
+    } catch (error: unknown) {
+      toast({ title: 'Upload Failed', description: getErrorMessage(error, 'Could not upload photo.'), variant: 'destructive' });
     } finally {
       setPhotoUploading(false);
     }

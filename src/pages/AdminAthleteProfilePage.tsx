@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { athletesApi } from '@/lib/api';
+import { ApiAthleteDetail, athletesApi } from '@/lib/api';
 import { StatCard } from '@/components/StatCard';
 import { StatusBadge } from '@/components/StatusBadge';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
@@ -10,7 +10,7 @@ import { ChevronLeft, User, Mail, MapPin, Calendar, Award, TrendingUp, ShieldAle
 export default function AdminAthleteProfilePage() {
   const { id } = useParams<{ id: string }>();
   const nav = useNavigate();
-  const [athlete, setAthlete] = useState<any>(null);
+  const [athlete, setAthlete] = useState<ApiAthleteDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

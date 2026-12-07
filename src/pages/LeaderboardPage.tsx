@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { leaderboardApi } from '@/lib/api';
+import { ApiLeaderboardEntry, leaderboardApi } from '@/lib/api';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Trophy, Filter, Medal, MapPin, Users } from 'lucide-react';
 
@@ -16,7 +16,7 @@ const AGE_LABELS: Record<string, string> = {
 export default function LeaderboardPage() {
   const [gender, setGender] = useState('all');
   const [age, setAge] = useState('all');
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<ApiLeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

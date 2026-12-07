@@ -16,7 +16,7 @@ The model improves over time as admins review more submissions.
 import os
 import pickle
 import numpy as np
-from datetime import datetime
+from datetime import datetime, timezone
 from db import get_db
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verdict_model.pkl')
@@ -76,10 +76,12 @@ def save_training_sample(submission_id: str, ai_result: dict, test_type: str,
     admin_verdict: 'approved' or 'flagged'
     """
     db = get_db()
-    
+    if db is None:
+        return
+
     features = extract_features(ai_result, test_type, score)
     label = 1 if admin_verdict == 'approved' else 0
-    
+
     db.ai_training_data.update_one(
         {'submission_id': submission_id},
         {'$set': {
@@ -88,15 +90,15 @@ def save_training_sample(submission_id: str, ai_result: dict, test_type: str,
             'label': label,
             'test_type': test_type,
             'admin_verdict': admin_verdict,
-            'created_at': datetime.utcnow(),
+            'created_at': datetime.now(timezone.utc),
         }},
         upsert=True
     )
-    
+
     # Check if we should retrain
     count = db.ai_training_data.count_documents({})
     if count >= MIN_SAMPLES and count % 5 == 0:  # Retrain every 5 new samples
-        print(f"🧠 Retraining AI model with {count} samples...")
+        print(f"Retraining AI model with {count} samples...")
         train_model()
 
 
@@ -106,6 +108,8 @@ def train_model():
     Uses a simple Random Forest for robustness with small datasets.
     """
     db = get_db()
+    if db is None:
+        return False
     
     samples = list(db.ai_training_data.find({}, {'features': 1, 'label': 1}))
     
@@ -123,29 +127,32 @@ def train_model():
     
     try:
         from sklearn.ensemble import RandomForestClassifier
-        from sklearn.model_selection import cross_val_score
-        
+        from sklearn.model_selection import StratifiedKFold, cross_val_score
+
         model = RandomForestClassifier(
             n_estimators=50,
             max_depth=5,
             random_state=42,
             class_weight='balanced'  # Handle imbalanced approve/flag ratio
         )
-        
+
         # Cross-validate if we have enough samples
-        if len(samples) >= 20:
-            scores = cross_val_score(model, X, y, cv=min(5, len(samples) // 4), scoring='accuracy')
+        min_class = min(int(sum(y == 0)), int(sum(y == 1)))
+        if len(samples) >= 10 and min_class >= 2:
+            cv_folds = min(5, min_class)
+            cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
+            scores = cross_val_score(model, X, y, cv=cv, scoring='accuracy')
             accuracy = scores.mean()
-            print(f"📊 Cross-validation accuracy: {accuracy:.1%}")
-        
+            print(f"Cross-validation accuracy: {accuracy:.1%}")
+
         # Train on all data
         model.fit(X, y)
-        
+
         # Save model
         with open(MODEL_PATH, 'wb') as f:
             pickle.dump({
                 'model': model,
-                'trained_at': datetime.utcnow().isoformat(),
+                'trained_at': datetime.now(timezone.utc).isoformat(),
                 'num_samples': len(samples),
                 'feature_names': [
                     'confidence', 'verified_reps', 'form_score', 'num_flags',
@@ -218,6 +225,15 @@ def predict_verdict(ai_result: dict, test_type: str, score: float) -> dict:
 def get_model_stats() -> dict:
     """Get current AI model statistics."""
     db = get_db()
+    if db is None:
+        return {
+            'total_samples': 0,
+            'approved_samples': 0,
+            'flagged_samples': 0,
+            'min_samples_needed': MIN_SAMPLES,
+            'model': {'exists': False},
+            'auto_approve_threshold': AUTO_APPROVE_THRESHOLD,
+        }
     total = db.ai_training_data.count_documents({})
     approved = db.ai_training_data.count_documents({'label': 1})
     flagged = db.ai_training_data.count_documents({'label': 0})

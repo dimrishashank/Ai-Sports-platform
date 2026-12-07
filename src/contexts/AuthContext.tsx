@@ -44,15 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
         .finally(() => setLoading(false));
     } else {
-      // Try loading from localStorage for backward compat
-      try {
-        const saved = localStorage.getItem('sai_user');
-        if (saved) {
-          const u = JSON.parse(saved);
-          setUser(u);
-          setAuthed(true);
-        }
-      } catch { /* ignore */ }
+      // No JWT token stored — ensure any stale user cache is cleared rather than spoofing authed state
+      localStorage.removeItem('sai_user');
       setLoading(false);
     }
   }, []);

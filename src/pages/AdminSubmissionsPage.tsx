@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { submissionsApi } from '@/lib/api';
+import { useState, useEffect, useCallback } from 'react';
+import { ApiSubmission, submissionsApi } from '@/lib/api';
 import { SubmissionTable } from '@/components/admin/SubmissionTable';
 import { VideoReviewPlayer } from '@/components/admin/VideoReviewPlayer';
 import { RegionFilter } from '@/components/admin/RegionFilter';
@@ -7,30 +7,15 @@ import { ExportButton } from '@/components/common/ExportButton';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { FileVideo } from 'lucide-react';
 
-interface Submission {
-  id: string;
-  name: string;
-  age: number;
-  gender: string;
-  loc: string;
-  test: string;
-  score: number;
-  pct: number;
-  date: string;
-  status: 'pending' | 'approved' | 'flagged';
-  hasVideo?: boolean;
-  profile_photo?: string;
-}
-
 export default function AdminSubmissionsPage() {
-  const [subs, setSubs] = useState<Submission[]>([]);
-  const [modal, setModal] = useState<Submission | null>(null);
+  const [subs, setSubs] = useState<ApiSubmission[]>([]);
+  const [modal, setModal] = useState<ApiSubmission | null>(null);
   const [region, setRegion] = useState('all');
   const [testType, setTestType] = useState('all');
   const [status, setStatus] = useState('all');
   const [loading, setLoading] = useState(true);
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
     setLoading(true);
     submissionsApi.list({
       status: status !== 'all' ? status : undefined,
@@ -40,11 +25,11 @@ export default function AdminSubmissionsPage() {
       .then(data => setSubs(data.submissions))
       .catch(err => console.error('Submissions error:', err))
       .finally(() => setLoading(false));
-  };
+  }, [region, testType, status]);
 
   useEffect(() => {
     loadData();
-  }, [region, testType, status]);
+  }, [loadData]);
 
   const act = async (id: string, newStatus: 'approved' | 'flagged', adminRepCount?: number) => {
     try {
@@ -64,7 +49,7 @@ export default function AdminSubmissionsPage() {
   const handleExportSubmissions = async () => {
     try {
       const headers = ['Athlete', 'Age', 'Gender', 'Location', 'Test', 'AI Rep Count', 'Admin Rep Count', 'Verified Rep Count', 'Score', 'Percentile', 'Status', 'Date'];
-      const rows = subs.map((s: any) => [
+      const rows = subs.map((s) => [
         `"${s.name}"`,
         s.age || 'N/A',
         s.gender || 'N/A',

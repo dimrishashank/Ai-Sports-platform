@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { dashboardApi, testsApi, notificationsApi } from '@/lib/api';
+import { ApiNotification, ApiTestHistoryItem, dashboardApi, testsApi, notificationsApi, supportApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { StatCard } from '@/components/StatCard';
 import { PerformanceChart } from '@/components/athlete/PerformanceChart';
 import { TestHistoryTable } from '@/components/athlete/TestHistoryTable';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { CheckCircle, BarChart3, Trophy, Star, ChevronRight, HelpCircle, X, Send, Loader2, Bell } from 'lucide-react';
-import { supportApi } from '@/lib/api';
 import { toast } from '@/components/ui/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -29,13 +29,13 @@ export default function DashboardPage() {
   const nav = useNavigate();
 
   const [stats, setStats] = useState({ testsCompleted: 0, avgPercentile: 0, bestScore: 0, overallRating: 'N/A' });
-  const [tests, setTests] = useState<any[]>([]);
+  const [tests, setTests] = useState<ApiTestHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [showSupport, setShowSupport] = useState(false);
   const [supportForm, setSupportForm] = useState({ subject: '', message: '' });
   const [sending, setSending] = useState(false);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<ApiNotification[]>([]);
   const [showAllNotifications, setShowAllNotifications] = useState(false);
 
   useEffect(() => {
@@ -66,8 +66,8 @@ export default function DashboardPage() {
       toast({ title: "Support Request Sent", description: "Admin will review your concern shortly." });
       setSupportForm({ subject: '', message: '' });
       setShowSupport(false);
-    } catch (err: any) {
-      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setSending(false);
     }

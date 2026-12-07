@@ -5,7 +5,7 @@ Admins and HeadAdmin can review, approve, or flag athlete submissions.
 When admin reviews a submission, the decision is saved as training data
 for the AI verdict model. Over time, the AI learns to auto-approve/flag.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from bson import ObjectId
@@ -107,7 +107,7 @@ def update_submission(sub_id):
     update_fields = {
         "status": new_status,
         "reviewed_by": admin["_id"],
-        "reviewed_at": datetime.utcnow(),
+        "reviewed_at": datetime.now(timezone.utc),
     }
     
     # If admin provided a rep count, store it
@@ -171,7 +171,7 @@ def update_rep_count(sub_id):
         {"$set": {
             "admin_rep_count": admin_reps,
             "rep_verified_by": admin["_id"],
-            "rep_verified_at": datetime.utcnow(),
+            "rep_verified_at": datetime.now(timezone.utc),
         }}
     )
 

@@ -12,9 +12,17 @@ import { useRepCounter } from '@/hooks/useRepCounter';
 import { testsApi } from '@/lib/api';
 import { ChevronRight } from 'lucide-react';
 
+interface TestCompletionResult {
+  testType: string;
+  score: number;
+  duration: number;
+  percentile?: number;
+  rating?: string;
+}
+
 interface VideoRecorderProps {
   testType: string;
-  onComplete: (result: { testType: string; score: number; duration: number }) => void;
+  onComplete: (result: TestCompletionResult) => void;
 }
 
 export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
@@ -23,31 +31,38 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
   const [uploadError, setUploadError] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [jumpHeight, setJumpHeight] = useState('');
+  const [submittedResult, setSubmittedResult] = useState<{ percentile?: number; rating?: string } | null>(null);
 
   const videoElRef = useRef<HTMLVideoElement>(null);
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const repCountRef = useRef(0);
+  const durationRef = useRef(0);
+  const handleStopRef = useRef<() => void>(() => {});
 
   const isVerticalJump = testType.toLowerCase().includes('jump') || testType.toLowerCase().includes('vertical');
 
   const { repCount, currentPhase, currentAngle, formQuality, angleLabel, processLandmarks, reset } = useRepCounter({ testType });
+  repCountRef.current = repCount;
+  durationRef.current = duration;
 
   const poseDetection = usePoseDetection({
     onLandmarks: processLandmarks,
   });
+  const { init, startCamera, startDetection, stopDetection } = poseDetection;
 
   // Initialize MediaPipe on mount
   useEffect(() => {
-    poseDetection.init();
-  }, []);
+    void init();
+  }, [init]);
 
   // Start camera for preview in ready phase
   useEffect(() => {
     if (phase === 'ready' && videoElRef.current) {
-      poseDetection.startCamera(videoElRef.current);
+      void startCamera(videoElRef.current);
     }
-  }, [phase, poseDetection]);
+  }, [phase, startCamera]);
 
   // Duration timer
   useEffect(() => {
@@ -55,7 +70,7 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
     const iv = setInterval(() => {
       setDuration(d => {
         if (d >= 59) {
-          handleStop();
+          handleStopRef.current();
           return 60;
         }
         return d + 1;
@@ -71,7 +86,7 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
     chunksRef.current = [];
 
     if (videoElRef.current && canvasElRef.current) {
-      await poseDetection.startDetection(videoElRef.current, canvasElRef.current);
+      await startDetection(videoElRef.current, canvasElRef.current);
 
       // Start MediaRecorder if camera stream is available
       const stream = videoElRef.current.srcObject as MediaStream;
@@ -88,10 +103,10 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
         }
       }
     }
-  }, [poseDetection, reset]);
+  }, [startDetection, reset]);
 
   const handleStop = useCallback(async () => {
-    poseDetection.stopDetection();
+    stopDetection();
 
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
@@ -115,22 +130,28 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
       : undefined;
 
     try {
-      await testsApi.submit(
+      const response = await testsApi.submit(
         {
           test_type: testType,
-          score: repCount,
+          score: repCountRef.current,
           duration: finalDuration,
           video: videoBlob,
         },
         (pct) => setUploadProgress(pct)
       );
 
+      setSubmittedResult({
+        percentile: response.result?.percentile,
+        rating: response.result?.rating,
+      });
       setPhase('complete');
-    } catch (err: any) {
-      setUploadError(err.message || 'Failed to submit test');
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to submit test');
       setPhase('complete');
     }
-  }, [testType, repCount, duration, isVerticalJump]);
+  }, [testType, isVerticalJump, stopDetection]);
+
+  handleStopRef.current = handleStop;
 
   // Submit vertical jump result with manual height
   const handleJumpSubmit = useCallback(async () => {
@@ -145,24 +166,28 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
       : undefined;
 
     try {
-      await testsApi.submit(
+      const response = await testsApi.submit(
         {
           test_type: testType,
           score: height,
-          duration: duration,
+          duration: durationRef.current,
           video: videoBlob,
         },
         (pct) => setUploadProgress(pct)
       );
 
+      setSubmittedResult({
+        percentile: response.result?.percentile,
+        rating: response.result?.rating,
+      });
       setPhase('complete');
       setJumpHeight(''); // Clear so we show the success view
-    } catch (err: any) {
-      setUploadError(err.message || 'Failed to submit test');
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to submit test');
       setPhase('complete');
       setJumpHeight(''); // Clear so we show the error in success view
     }
-  }, [testType, jumpHeight, duration]);
+  }, [testType, jumpHeight]);
 
   const formColors = {
     good: 'text-green-600',
@@ -332,7 +357,13 @@ export function VideoRecorder({ testType, onComplete }: VideoRecorderProps) {
                   <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">{uploadError}</p>
                 )}
                 <button
-                  onClick={() => onComplete({ testType, score: displayScore, duration })}
+                  onClick={() => onComplete({
+                    testType,
+                    score: displayScore,
+                    duration,
+                    percentile: submittedResult?.percentile,
+                    rating: submittedResult?.rating,
+                  })}
                   className="mt-2 px-6 py-3 bg-blue-600 text-white font-bold rounded hover:bg-blue-700 transition-colors"
                 >
                   View Results →

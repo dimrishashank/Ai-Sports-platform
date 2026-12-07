@@ -1,6 +1,6 @@
 """
 MongoDB connection manager.
-Uses pymongo with a singleton pattern for the database connection.
+Uses pymongo with a singleton pattern and safe TLS/offline handling.
 """
 import certifi
 from pymongo import MongoClient, ASCENDING, DESCENDING
@@ -10,37 +10,57 @@ _client = None
 _db = None
 
 
+def set_db(db_instance):
+    """Inject a database instance (primarily for unit/integration tests)."""
+    global _db
+    _db = db_instance
+
+
+def _uri_uses_tls(uri: str) -> bool:
+    """Return True when the MongoDB URI requires TLS (SRV or explicit tls/ssl params)."""
+    lowered = (uri or "").lower()
+    return lowered.startswith("mongodb+srv://") or "tls=true" in lowered or "ssl=true" in lowered
+
+
 def get_db():
-    """Get the MongoDB database instance (singleton)."""
+    """Get the MongoDB database instance (singleton). Returns None if unreachable."""
     global _client, _db
     if _db is None:
+        client = None
         try:
-            print(f"Connecting to MongoDB...")
-            _client = MongoClient(
-                Config.MONGO_URI,
-                tlsCAFile=certifi.where(),
-                tlsAllowInvalidCertificates=True,
-                serverSelectionTimeoutMS=5000,
-                connectTimeoutMS=10000,
-            )
-            # Access a dummy thing to trigger a connection test
-            _client.admin.command('ping')
-            _db = _client.get_default_database()
-            print("✅ MongoDB connection successful")
+            print("Connecting to MongoDB...")
+            kwargs = {
+                "serverSelectionTimeoutMS": 5000,
+                "connectTimeoutMS": 10000,
+            }
+            if _uri_uses_tls(Config.MONGO_URI):
+                kwargs["tlsCAFile"] = certifi.where()
+
+            client = MongoClient(Config.MONGO_URI, **kwargs)
+            client.admin.command("ping")
+            _client = client
+            _db = client.get_default_database()
+            print("MongoDB connection successful")
         except Exception as e:
-            print("\n❌ MongoDB CONNECTION FAILED")
+            print("\nMongoDB connection unavailable")
             print(f"   Error: {e}")
-            print("\n💡 Tip: If you are using a mobile hotspot, try a home WiFi.")
-            print("   Also, ensure your current IP is in the Atlas 'Network Access' tab.\n")
-            # Fallback for better error visibility in Flask
-            if _db is None: _db = _client.get_default_database() if _client else None
-            
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+            _client = None
+            _db = None
+
     return _db
 
 
-def init_db():
-    """Initialize database indexes."""
+def init_db() -> bool:
+    """Initialize database indexes when connected. Returns True on success."""
     db = get_db()
+    if db is None:
+        print("Skipping MongoDB index initialization (no active database connection).")
+        return False
 
     # Users indexes
     db.users.create_index([("email", ASCENDING)], unique=True)
@@ -60,7 +80,8 @@ def init_db():
         ("percentile", DESCENDING),
     ])
 
-    print("✅ MongoDB indexes created")
+    print("MongoDB indexes created")
+    return True
 
 
 def close_db():
@@ -69,4 +90,4 @@ def close_db():
     if _client:
         _client.close()
         _client = None
-        _db = None
+    _db = None

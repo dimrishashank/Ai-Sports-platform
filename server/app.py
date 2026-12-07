@@ -2,12 +2,13 @@
 Flask application entry point.
 AI Sports Platform — Backend API Server.
 """
+from bson.errors import InvalidId
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 
+import db as db_module
 from config import Config
-from db import init_db
 from storage import init_storage
 
 # Import route blueprints
@@ -48,9 +49,17 @@ def create_app():
     # Health check
     @app.route("/api/health", methods=["GET"])
     def health():
-        return jsonify({"status": "ok", "service": "AI Sports Platform API"})
+        db_ok = db_module.get_db() is not None
+        return jsonify({
+            "status": "ok",
+            "service": "AI Sports Platform API",
+            "database": "connected" if db_ok else "unavailable",
+        })
 
     # Global error handlers
+    @app.errorhandler(InvalidId)
+    def invalid_object_id(e):
+        return jsonify({"error": "Invalid identifier"}), 400
     @app.errorhandler(404)
     def not_found(e):
         return jsonify({"error": "Resource not found"}), 404
@@ -65,7 +74,7 @@ def create_app():
 
     # Initialize services on startup
     with app.app_context():
-        init_db()
+        db_module.init_db()
         init_storage()
 
     return app

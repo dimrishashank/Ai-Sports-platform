@@ -2,7 +2,7 @@
 Safe Initialization Script — ensures database has required config without deleting existing data.
 Run with: python seed.py
 """
-from datetime import datetime
+from datetime import datetime, timezone
 import bcrypt
 from db import get_db, init_db
 
@@ -26,13 +26,13 @@ def seed():
     head_email = "admin@sai.gov.in"
     if not db.users.find_one({"email": head_email}):
         head_admin = {
-            "name": "Ms. Swati Rastogi",
+            "name": "Head Administrator",
             "email": head_email,
             "password_hash": hash_pw("admin123"),
             "role": "headadmin",
             "admin_id": "ADM-HEAD",
             "status": "active",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         db.users.insert_one(head_admin)
         print(f"✅ Created HeadAdmin: {head_email}")
@@ -58,7 +58,7 @@ def seed():
             "role": "admin",
             "admin_id": "ADM-R4JV",
             "status": "active",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         db.users.insert_one(sub_admin)
         print(f"✅ Created Sub-Admin: {sub_admin_email} (ID: ADM-R4JV)")
@@ -77,7 +77,7 @@ def seed():
             "location": "Tehri, Uttarakhand",
             "role": "athlete",
             "status": "active",
-            "created_at": datetime.utcnow(),
+            "created_at": datetime.now(timezone.utc),
         }
         db.users.insert_one(rahul)
         print(f"✅ Created Athlete: {rahul_email}")

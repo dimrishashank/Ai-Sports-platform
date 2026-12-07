@@ -8,13 +8,14 @@
  * - For Vertical Jump: includes height input
  */
 import { useState, useRef, useCallback } from 'react';
-import { testsApi } from '@/lib/api';
+import { ApiTestSubmitResult, testsApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { toast } from '@/components/ui/use-toast';
 import { Upload, FileVideo, CheckCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 
 interface VideoUploaderProps {
   testType: string;
-  onComplete: (result: { testType: string; score: number; duration: number }) => void;
+  onComplete: (result: { testType: string; score: number; duration: number; percentile?: number; rating?: string }) => void;
 }
 
 export function VideoUploader({ testType, onComplete }: VideoUploaderProps) {
@@ -22,7 +23,7 @@ export function VideoUploader({ testType, onComplete }: VideoUploaderProps) {
   const [dragOver, setDragOver] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'analyzing' | 'complete' | 'error'>('idle');
   const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ApiTestSubmitResult | null>(null);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -85,10 +86,11 @@ export function VideoUploader({ testType, onComplete }: VideoUploaderProps) {
         title: 'Video Uploaded Successfully! ✅',
         description: `Your ${testType} video has been received.`,
       });
-    } catch (err: any) {
-      setError(err.message || 'Upload failed');
+    } catch (err: unknown) {
+      const message = getErrorMessage(err, 'Upload failed');
+      setError(message);
       setPhase('error');
-      toast({ title: 'Upload Failed', description: err.message, variant: 'destructive' });
+      toast({ title: 'Upload Failed', description: message, variant: 'destructive' });
     }
   };
 
@@ -225,7 +227,7 @@ export function VideoUploader({ testType, onComplete }: VideoUploaderProps) {
           )}
 
           <button
-            onClick={() => onComplete({ testType, score: result.score, duration: 0 })}
+            onClick={() => onComplete({ testType, score: result.score, duration: 0, percentile: result.percentile, rating: result.rating })}
             className="mt-6 w-full py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-colors"
           >
             View Results →

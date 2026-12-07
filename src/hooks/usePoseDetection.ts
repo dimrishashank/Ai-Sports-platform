@@ -5,25 +5,46 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { type Point, drawSkeleton } from '@/lib/poseUtils';
 
-// Dynamically import to avoid SSR issues
-let PoseLandmarker: any = null;
-let FilesetResolver: any = null;
-let DrawingUtils: any = null;
+interface RawLandmark {
+  x: number;
+  y: number;
+  z?: number;
+  visibility?: number;
+}
+
+interface PoseLandmarkerResult {
+  landmarks?: RawLandmark[][];
+}
+
+interface PoseLandmarkerInstance {
+  detectForVideo(video: HTMLVideoElement, timestampMs: number): PoseLandmarkerResult;
+  close(): void;
+}
+
+interface PoseLandmarkerStatic {
+  createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<PoseLandmarkerInstance>;
+}
+
+interface FilesetResolverStatic {
+  forVisionTasks(wasmPath: string): Promise<unknown>;
+}
+
+let PoseLandmarker: PoseLandmarkerStatic | null = null;
+let FilesetResolver: FilesetResolverStatic | null = null;
 
 async function loadMediaPipe() {
   if (PoseLandmarker) return;
   try {
     const vision = await import('@mediapipe/tasks-vision');
-    PoseLandmarker = vision.PoseLandmarker;
-    FilesetResolver = vision.FilesetResolver;
-    DrawingUtils = vision.DrawingUtils;
-  } catch (e) {
+    PoseLandmarker = vision.PoseLandmarker as unknown as PoseLandmarkerStatic;
+    FilesetResolver = vision.FilesetResolver as unknown as FilesetResolverStatic;
+  } catch {
     console.warn('MediaPipe tasks-vision not available, falling back to simulated mode');
   }
 }
 
 interface UsePoseDetectionOptions {
-  onLandmarks?: (landmarks: Point[]) => void;
+  onLandmarks?: (landmarks: Point[], aspectRatio?: number) => void;
 }
 
 export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
@@ -34,16 +55,17 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const landmarkerRef = useRef<any>(null);
+  const landmarkerRef = useRef<PoseLandmarkerInstance | null>(null);
   const rafRef = useRef<number>(0);
   const streamRef = useRef<MediaStream | null>(null);
+  const onLandmarksRef = useRef(options.onLandmarks);
+  onLandmarksRef.current = options.onLandmarks;
 
-  // Initialize MediaPipe PoseLandmarker
   const init = useCallback(async () => {
     await loadMediaPipe();
     if (!PoseLandmarker || !FilesetResolver) {
       console.warn('MediaPipe not loaded');
-      setIsReady(true); // Still allow usage in simulated mode
+      setIsReady(true);
       return;
     }
 
@@ -65,11 +87,10 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       setIsReady(true);
     } catch (err) {
       console.error('MediaPipe init error:', err);
-      setIsReady(true); // fallback
+      setIsReady(true);
     }
   }, []);
 
-  // Start camera separately to allow for preview
   const startCamera = useCallback(async (video: HTMLVideoElement) => {
     videoRef.current = video;
     try {
@@ -83,60 +104,60 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
 
       setHasCamera(true);
       return stream;
-    } catch (err: any) {
+    } catch (err) {
       console.error('Camera error:', err);
       setHasCamera(false);
       return null;
     }
   }, []);
 
-  // Start camera and detection
-  const startDetection = useCallback(async (video: HTMLVideoElement, canvas: HTMLCanvasElement) => {
-    videoRef.current = video;
-    canvasRef.current = canvas;
+  const startDetection = useCallback(
+    async (video: HTMLVideoElement, canvas: HTMLCanvasElement) => {
+      videoRef.current = video;
+      canvasRef.current = canvas;
 
-    if (!streamRef.current) {
+      if (!streamRef.current) {
         const stream = await startCamera(video);
         if (!stream) return;
-    }
-
-    setIsDetecting(true);
-
-    // Start detection loop
-    const detect = () => {
-      if (!videoRef.current || !canvasRef.current || videoRef.current.paused) return;
-
-      const ctx = canvasRef.current.getContext('2d');
-      if (!ctx) return;
-
-      canvasRef.current.width = video.videoWidth || 640;
-      canvasRef.current.height = video.videoHeight || 480;
-
-      if (landmarkerRef.current && video.readyState >= 2) {
-        const results = landmarkerRef.current.detectForVideo(video, performance.now());
-
-        if (results?.landmarks?.[0]) {
-          const lms: Point[] = results.landmarks[0].map((lm: any) => ({
-            x: lm.x,
-            y: lm.y,
-            z: lm.z,
-            visibility: lm.visibility,
-          }));
-          setLandmarks(lms);
-          options.onLandmarks?.(lms);
-
-          // Draw skeleton overlay
-          drawSkeleton(ctx, lms, canvasRef.current!.width, canvasRef.current!.height);
-        }
       }
 
+      setIsDetecting(true);
+
+      const detect = () => {
+        if (!videoRef.current || !canvasRef.current || videoRef.current.paused) return;
+
+        const ctx = canvasRef.current.getContext('2d');
+        if (!ctx) return;
+
+        const width = videoRef.current.videoWidth || 640;
+        const height = videoRef.current.videoHeight || 480;
+        canvasRef.current.width = width;
+        canvasRef.current.height = height;
+
+        if (landmarkerRef.current && videoRef.current.readyState >= 2) {
+          const results = landmarkerRef.current.detectForVideo(videoRef.current, performance.now());
+
+          if (results?.landmarks?.[0]) {
+            const lms: Point[] = results.landmarks[0].map((lm) => ({
+              x: lm.x,
+              y: lm.y,
+              z: lm.z,
+              visibility: lm.visibility,
+            }));
+            setLandmarks(lms);
+            onLandmarksRef.current?.(lms, width / height);
+            drawSkeleton(ctx, lms, width, height);
+          }
+        }
+
+        rafRef.current = requestAnimationFrame(detect);
+      };
+
       rafRef.current = requestAnimationFrame(detect);
-    };
+    },
+    [startCamera]
+  );
 
-    rafRef.current = requestAnimationFrame(detect);
-  }, [options.onLandmarks, startCamera]);
-
-  // Stop detection and camera
   const stopDetection = useCallback(() => {
     setIsDetecting(false);
     if (rafRef.current) {
@@ -144,7 +165,7 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
       rafRef.current = 0;
     }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
     if (videoRef.current) {
@@ -152,7 +173,6 @@ export function usePoseDetection(options: UsePoseDetectionOptions = {}) {
     }
   }, []);
 
-  // Clean up on unmount
   useEffect(() => {
     return () => {
       stopDetection();

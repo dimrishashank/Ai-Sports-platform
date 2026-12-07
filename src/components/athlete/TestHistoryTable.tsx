@@ -1,10 +1,10 @@
 import { StatusBadge } from '@/components/StatusBadge';
 import { Play, X, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { testsApi } from '@/lib/api';
+import { ApiTestHistoryItem, testsApi } from '@/lib/api';
 
 interface TestHistoryTableProps {
-  tests: any[];
+  tests: ApiTestHistoryItem[];
   title?: string;
 }
 

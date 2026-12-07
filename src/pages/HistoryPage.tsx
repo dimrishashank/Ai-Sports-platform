@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
-import { testsApi } from '@/lib/api';
+import { ApiTestHistoryItem, testsApi } from '@/lib/api';
 import { TestHistoryTable } from '@/components/athlete/TestHistoryTable';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Activity, Trophy, Search } from 'lucide-react';
 
 export default function HistoryPage() {
-  const [tests, setTests] = useState<any[]>([]);
+  const [tests, setTests] = useState<ApiTestHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 

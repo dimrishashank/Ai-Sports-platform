@@ -1,7 +1,7 @@
 """
 Athletes management routes (admin-facing).
 """
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 import bcrypt
@@ -54,7 +54,7 @@ def create_athlete():
         "location": data.get("location", ""),
         "role": "athlete",
         "status": "active",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
 
     result = db.users.insert_one(athlete_doc)

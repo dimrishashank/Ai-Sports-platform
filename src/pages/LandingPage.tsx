@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supportApi } from '@/lib/api';
+import { getErrorMessage } from '@/lib/utils';
 import { toast } from '@/components/ui/use-toast';
 import { motion } from 'framer-motion';
 
@@ -71,8 +72,8 @@ export default function LandingPage() {
       });
       toast({ title: "Message Sent", description: "Admin will review your request shortly." });
       setContactForm({ name: '', email: '', subject: '', message: '' });
-    } catch (err: any) {
-      toast({ title: "Failed", description: err.message, variant: "destructive" });
+    } catch (err: unknown) {
+      toast({ title: "Failed", description: getErrorMessage(err), variant: "destructive" });
     } finally {
       setSending(false);
     }

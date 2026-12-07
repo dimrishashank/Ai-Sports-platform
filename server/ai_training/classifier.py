@@ -24,7 +24,7 @@ Features used (30+ engineered features per sample):
 import os
 import pickle
 import numpy as np
-from datetime import datetime
+from datetime import datetime, timezone
 
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models')
 FORM_MODEL_PATH = os.path.join(MODEL_DIR, 'form_classifier.pkl')
@@ -137,14 +137,10 @@ def train_form_classifier(db, test_type: str = None) -> dict:
     try:
         from sklearn.ensemble import RandomForestClassifier
         from sklearn.preprocessing import StandardScaler
-        from sklearn.model_selection import cross_val_score
+        from sklearn.model_selection import StratifiedKFold, cross_val_score
+        from sklearn.pipeline import Pipeline
 
-        # Standardize features
-        scaler = StandardScaler()
-        X_scaled = scaler.fit_transform(X)
-
-        # Train Random Forest
-        model = RandomForestClassifier(
+        base_clf = RandomForestClassifier(
             n_estimators=100,
             max_depth=6,
             min_samples_leaf=1,
@@ -152,16 +148,30 @@ def train_form_classifier(db, test_type: str = None) -> dict:
             class_weight='balanced',
         )
 
-        # Cross-validate if enough samples
-        accuracy = 0
+        # Cross-validate using a leak-free Pipeline so StandardScaler fits per fold
+        accuracy = 0.0
         if len(samples) >= 6:
             cv_folds = min(5, min(correct_count, foul_count))
             if cv_folds >= 2:
-                scores = cross_val_score(model, X_scaled, y, cv=cv_folds, scoring='accuracy')
+                cv_pipeline = Pipeline([
+                    ("scaler", StandardScaler()),
+                    ("classifier", base_clf),
+                ])
+                cv_splitter = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
+                scores = cross_val_score(cv_pipeline, X, y, cv=cv_splitter, scoring='accuracy')
                 accuracy = float(scores.mean())
                 result["cv_accuracy"] = round(accuracy, 4)
 
-        # Train on full data
+        # Fit scaler + classifier on full training set
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X)
+        model = RandomForestClassifier(
+            n_estimators=100,
+            max_depth=6,
+            min_samples_leaf=1,
+            random_state=42,
+            class_weight='balanced',
+        )
         model.fit(X_scaled, y)
 
         # Feature importances
@@ -177,7 +187,7 @@ def train_form_classifier(db, test_type: str = None) -> dict:
                 'model': model,
                 'scaler': scaler,
                 'test_type': test_type or "all",
-                'trained_at': datetime.utcnow().isoformat(),
+                'trained_at': datetime.now(timezone.utc).isoformat(),
                 'num_samples': len(samples),
                 'accuracy': accuracy,
                 'feature_names': FEATURE_NAMES,
@@ -250,7 +260,7 @@ def train_rep_calibrator(db, test_type: str = None) -> dict:
             pickle.dump({
                 'model': model,
                 'test_type': test_type or "all",
-                'trained_at': datetime.utcnow().isoformat(),
+                'trained_at': datetime.now(timezone.utc).isoformat(),
                 'num_samples': len(samples),
                 'mean_error': mean_error,
                 'coef': float(model.coef_[0]),

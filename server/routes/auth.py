@@ -6,7 +6,7 @@ Roles:
   - admin: sub-admin created by headadmin
   - headadmin: only one, can create/remove sub-admins
 """
-from datetime import datetime
+from datetime import datetime, timezone
 import secrets
 import string
 import random
@@ -34,7 +34,7 @@ def _calculate_age(dob_str: str) -> int:
     """Calculate age from a date-of-birth string (YYYY-MM-DD)."""
     try:
         dob = datetime.strptime(dob_str, "%Y-%m-%d")
-        today = datetime.utcnow()
+        today = datetime.now(timezone.utc)
         age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
         return age
     except (ValueError, TypeError):
@@ -105,7 +105,7 @@ def register():
         "profile_photo": "",
         "role": "athlete",
         "status": "active",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
 
     result = db.users.insert_one(user_doc)
@@ -182,7 +182,7 @@ def forgot_password():
         {"_id": user["_id"]},
         {"$set": {
             "reset_token": reset_token,
-            "reset_token_created": datetime.utcnow(),
+            "reset_token_created": datetime.now(timezone.utc),
         }}
     )
 
@@ -351,7 +351,7 @@ def create_admin():
         "role": "admin",
         "admin_id": admin_id,
         "status": "active",
-        "created_at": datetime.utcnow(),
+        "created_at": datetime.now(timezone.utc),
     }
 
     result = db.users.insert_one(admin_doc)

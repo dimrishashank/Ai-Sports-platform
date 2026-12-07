@@ -6,6 +6,7 @@ interface VideoReviewPlayerProps {
   submission: {
     id: string;
     name: string;
+    profile_photo?: string;
     test: string;
     score: number;
     pct: number;
@@ -111,8 +112,8 @@ export function VideoReviewPlayer({ submission, onApprove, onFlag, onClose }: Vi
           <div className="space-y-1">
             <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">Athlete</span> 
             <div className="flex items-center gap-2">
-              {(submission as any).profile_photo ? (
-                <img src={(submission as any).profile_photo} alt={submission.name} className="w-6 h-6 rounded-full object-cover border border-slate-200" />
+              {submission.profile_photo ? (
+                <img src={submission.profile_photo} alt={submission.name} className="w-6 h-6 rounded-full object-cover border border-slate-200" />
               ) : (
                 <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-[10px] uppercase">
                   {submission.name.slice(0, 2)}
