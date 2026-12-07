@@ -161,14 +161,15 @@ class FakeDB:
 
 class TestBackendAPIAndML(unittest.TestCase):
     def tearDown(self):
-        db_module.set_db(None)
+        db_module.close_db()
 
     def test_tls_uri_detection_and_offline_resilience(self):
         self.assertFalse(db_module._uri_uses_tls("mongodb://localhost:27017/ai_sports"))
         self.assertTrue(db_module._uri_uses_tls("mongodb+srv://cluster0.example.mongodb.net/ai_sports"))
         self.assertTrue(db_module._uri_uses_tls("mongodb://host:27017/db?tls=true"))
 
-        with patch.object(db_module, "get_db", return_value=None), patch("app.init_storage"):
+        db_module.close_db()
+        with patch("db.MongoClient", side_effect=RuntimeError("Simulated offline MongoDB")), patch("app.init_storage"):
             self.assertFalse(db_module.init_db())
             app = create_app()
             client = app.test_client()
